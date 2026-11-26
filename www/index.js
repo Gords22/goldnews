@@ -1,5 +1,5 @@
 // ===== CONFIGURACIÓN =====
-const APP_VERSION='1.1.1'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
+const APP_VERSION='1.1.2'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
 const UPDATE_REPO='Gords22/goldnews'; // <-- tu usuario/repositorio de GitHub (público)
 // =========================
 const $=id=>document.getElementById(id),LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},SV=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
@@ -84,7 +84,7 @@ function renderCal(){const sod=new Date();sod.setHours(0,0,0,0);const list=event
  return`<div class="glass${past?' past':''}"><div class="row"><b>${e.title}</b><span class="chip">HIGH</span></div>
  <div class="mu">${new Date(e.t).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
  <div class="row" style="margin-top:10px"><div><div class="mu">Previo</div><b>${e.previous||'-'}</b></div><div><div class="mu">Consenso</div><b>${e.forecast||'-'}</b></div><div><div class="mu">Real</div>${real}</div></div>
- ${b?`<div style="margin-top:10px;font-weight:800">${lbl(b.dir)}</div>`:''}</div>`}).join('')||'<div class="glass mu">Sin noticias de alto impacto por ahora.</div>'}
+ ${b?`<div style="margin-top:10px;font-weight:800">${lbl(b.dir)}</div>`:''}</div>`}).join('')||'<div class="glass mu">No hay más noticias de alto impacto USD esta semana. El calendario de la semana siguiente se publica hacia el fin de semana y aparecerá aquí solo.</div>'}
 
 function renderBias(){const g=agg(),ang=Math.max(-3,Math.min(3,g.s))/3*80;
  $('bias').innerHTML=`<div class="glass"><b>Sesgo del oro</b>
