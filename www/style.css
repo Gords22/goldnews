@@ -1,3 +1,4 @@
+html{background:#060a12}
 :root{--gold:#f5c451;--gold2:#ff9f1c;--blue:#5cc8ff;--up:#2ee59d;--dn:#ff5d73;--mu:#8da2b8;--tx:#eef3f9}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#060a12;color:var(--tx);font:15px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 130px;overflow-x:hidden}

@@ -1,6 +1,6 @@
 // ===== CONFIGURACIÓN =====
 const APP_VERSION='1.1.0'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
-const UPDATE_REPO='Gords22/goldnews'; // <-- tu usuario/repositorio de GitHub (público)
+const UPDATE_REPO='USUARIO/REPO'; // <-- tu usuario/repositorio de GitHub (público)
 // =========================
 const $=id=>document.getElementById(id),LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},SV=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const KEYEV=/non-farm|cpi|fomc|federal funds|ppi|gdp|ism|pmi|retail sales|unemployment|jobless|pce|powell|fed chair|rate statement/i,INVERSE=/unemployment|jobless/i;
@@ -132,9 +132,15 @@ async function saveKey(){const v=$('key').value.trim(),o=$('ks');if(!v){showErr(
 
 // ---- Alertas ----
 const LN=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;
-async function enableAlerts(){const L=LN();if(!L){$('am').textContent='Las alertas solo funcionan en la app Android.';return}const r=await L.requestPermissions();$('am').textContent=r.display==='granted'?'Alertas activadas':'Permiso denegado';scheduleAlerts()}
-async function scheduleAlerts(){const L=LN();if(!L)return;try{const p=await L.checkPermissions();if(p.display!=='granted')return;const pend=await L.getPending();if(pend.notifications.length)await L.cancel({notifications:pend.notifications});
- const ns=events.filter(e=>e.t-9e5>Date.now()).slice(0,60).map((e,i)=>({id:i+1,title:e.title+' en 15 min',body:'Alto impacto USD · volatilidad en XAUUSD',schedule:{at:new Date(e.t-9e5),allowWhileIdle:true}}));if(ns.length)await L.schedule({notifications:ns})}catch(e){}}
+const CH={id:'noticias',name:'Alertas de noticias',description:'Aviso antes de cada noticia de alto impacto',importance:5,visibility:1,vibration:true};
+async function enableAlerts(){const L=LN();if(!L){$('am').textContent='Las alertas solo funcionan en la app Android.';return}
+ const r=await L.requestPermissions();if(r.display!=='granted'){$('am').textContent='Permiso denegado. Actívalo en los ajustes del teléfono.';return}
+ try{const s=await L.checkExactNotificationSetting();if(s&&s.exact_alarm==='denied'){$('am').textContent='Permite las alarmas exactas para que los avisos lleguen a tiempo.';await L.changeExactNotificationSetting();return}}catch(e){}
+ $('am').textContent='Alertas activadas';scheduleAlerts()}
+async function scheduleAlerts(){const L=LN();if(!L)return;try{const p=await L.checkPermissions();if(p.display!=='granted')return;
+ try{await L.createChannel(CH)}catch(e){}
+ const pend=await L.getPending();if(pend.notifications.length)await L.cancel({notifications:pend.notifications});
+ const ns=events.filter(e=>e.t-9e5>Date.now()).slice(0,60).map((e,i)=>({id:i+1,title:e.title+' en 15 min',body:'Alto impacto USD · volatilidad en XAUUSD',channelId:CH.id,schedule:{at:new Date(e.t-9e5),allowWhileIdle:true}}));if(ns.length)await L.schedule({notifications:ns})}catch(e){}}
 
 // ---- Actualizaciones: la versión la define APP_VERSION (arriba) ----
 const verCode=v=>{const p=String(v).replace(/^v/,'').split('.').map(Number);return(p[0]||0)*10000+(p[1]||0)*100+(p[2]||0)};
