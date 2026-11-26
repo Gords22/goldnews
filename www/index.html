@@ -22,9 +22,10 @@ input,select{width:100%;margin-top:10px;padding:15px;border-radius:16px;border:1
 button{width:100%;margin-top:12px;min-height:58px;border:0;border-radius:18px;font:700 17px system-ui;color:#1a1200;background:linear-gradient(135deg,#ffe08a,var(--gold),var(--gold2));box-shadow:0 8px 24px rgba(245,196,81,.3);transition:transform .15s,filter .15s}
 button:active{transform:scale(.95);filter:brightness(1.15)}button.s{background:rgba(255,255,255,.08);color:var(--tx);box-shadow:none}
 nav{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:4px;padding:8px;border-radius:26px;background:rgba(14,20,32,.85);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 40px rgba(0,0,0,.5)}
-nav a{flex:1;text-align:center;padding:10px 0;border-radius:20px;color:var(--mu);font-size:12px;font-weight:700;transition:all .25s}
+nav a{flex:1;min-width:0;text-align:center;padding:10px 0;border-radius:20px;color:var(--mu);font-size:12px;font-weight:700;transition:all .25s}
 nav svg{display:block;margin:0 auto 4px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav a.on{background:linear-gradient(135deg,rgba(245,196,81,.25),rgba(255,159,28,.12));color:var(--gold);transform:translateY(-3px)}nav a:active{transform:scale(.9)}
+.tfs{display:flex;gap:8px;margin-top:12px}.tf{margin:0;min-height:42px;font-size:14px;padding:0;background:rgba(255,255,255,.08);color:var(--tx);box-shadow:none}.tf.on{background:linear-gradient(135deg,#ffe08a,var(--gold),var(--gold2));color:#1a1200}
 .tab{display:none}.tab.on{display:block}.foot{text-align:center;margin:20px 0}.foot a{color:var(--mu);text-decoration:none}
 .gauge{width:100%;max-width:340px;display:block;margin:0 auto}#needle{transition:transform 1.2s cubic-bezier(.2,1.4,.4,1);transform-origin:150px 150px}
 .err{border:1px solid rgba(255,93,115,.45);background:rgba(255,93,115,.1);border-radius:16px;padding:14px;color:var(--tx);line-height:1.5}.err b{color:var(--dn);display:block;margin-bottom:2px}.okm{border:1px solid rgba(46,229,157,.45);background:rgba(46,229,157,.1);border-radius:16px;padding:14px;color:var(--up);font-weight:700}
@@ -37,6 +38,7 @@ nav a.on{background:linear-gradient(135deg,rgba(245,196,81,.25),rgba(255,159,28,
 
 <section class="tab on" id="t-cal"><div id="cal"></div></section>
 <section class="tab" id="t-bias"><div id="bias"></div></section>
+<section class="tab" id="t-mkt"><div id="mkt"><div class="glass mu">Cargando gráfico...</div></div></section>
 <section class="tab" id="t-sig"><div id="sig"></div></section>
 <section class="tab" id="t-api">
  <div class="glass"><b>Clave API para análisis IA</b><div class="mu">Se guarda solo en tu teléfono.</div>
@@ -50,6 +52,7 @@ nav a.on{background:linear-gradient(135deg,rgba(245,196,81,.25),rgba(255,159,28,
 <nav>
  <a class="on" data-t="cal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Noticias</a>
  <a data-t="bias"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Sesgo</a>
+ <a data-t="mkt"><svg viewBox="0 0 24 24"><path d="M6 4v16M6 8h-2v6h2M12 7v13M12 10h-2v6h2M18 3v15M18 6h-2v7h2"/></svg>Mercado</a>
  <a data-t="sig"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Señal</a>
  <a data-t="api"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>API</a>
 </nav>
@@ -115,11 +118,11 @@ async function callAI(sys,usr,max,allowEmpty){const prov=LS('pv','claude'),k=LS(
 const showErr=(el,e)=>{const x=e&&e.t?e:{t:'Error inesperado',m:'No se pudo completar la operación. Inténtalo de nuevo.'};el.innerHTML=`<div class="err"><b>${x.t}</b>${x.m}</div>`};
 async function runAI(){const out=$('aiout');out.className='mu';out.textContent='Analizando...';
  const ev=events.filter(e=>Math.abs(e.t-Date.now())<864e5*2).map(e=>({t:e.title,fecha:e.date,previo:e.previous,consenso:e.forecast,real:LS('act',{})[key(e)]||null}));
- const sys='Eres analista macro de oro (XAUUSD). Responde en español, máximo 120 palabras: sesgo (ALCISTA/BAJISTA/NEUTRAL), confianza (baja/media/alta), razón breve y riesgo clave. Sin asegurar resultados.',usr=`Precio XAUUSD: ${price}. Eventos USD: ${JSON.stringify(ev)}`;
+ const sys='Eres analista macro de oro (XAUUSD). Responde en español, máximo 120 palabras: sesgo (ALCISTA/BAJISTA/NEUTRAL), confianza (baja/media/alta), razón breve y riesgo clave. Sin asegurar resultados.',usr=`Precio XAUUSD: ${price}. Eventos USD: ${JSON.stringify(ev)}. Tendencia técnica en vivo: ${JSON.stringify(trendSummary())}`;
  try{const t=await callAI(sys,usr,600);SV('aiout',t);out.className='mu';out.style.whiteSpace='pre-wrap';out.textContent=t}catch(e){showErr(out,e)}}
 
 function renderSig(){const g=agg(),sw=Math.abs(g.s)>=2&&price;
- $('sig').innerHTML=`<div class="glass"><b>Dirección XAUUSD hoy</b><div class="big" style="margin-top:10px">${g.n?lbl(g.dir):'<span class="mu">Esperando datos</span>'}</div><div class="mu" style="text-align:center">Se calcula con las noticias que tienen dato real.</div></div>
+ $('sig').innerHTML=trendCard(g)+`<div class="glass"><b>Dirección XAUUSD hoy</b><div class="big" style="margin-top:10px">${g.n?lbl(g.dir):'<span class="mu">Esperando datos</span>'}</div><div class="mu" style="text-align:center">Se calcula con las noticias que tienen dato real.</div></div>
  <div class="glass"><b>Signal Swing</b><div class="mu">No es diaria: solo con sesgo fuerte. 1 pip = 0.10 USD.</div>
  ${sw?(()=>{const d=g.dir;return`<div style="margin-top:12px;font-size:17px;line-height:1.7"><b class="${d>0?'up':'dn'}" style="font-size:24px">${d>0?'BUY':'SELL'}</b> @ ${price.toFixed(2)}<br>SL ${(price-d*20).toFixed(2)} (200 pips)<br>TP ${(price+d*40).toFixed(2)} (400 pips) · R:R 1:2</div>`})():'<div style="margin-top:12px">Sin señal por ahora.</div>'}</div>`}
 async function saveKey(){const v=$('key').value.trim(),o=$('ks');if(!v){showErr(o,{t:'Campo vacío',m:'Pega tu clave API antes de guardar.'});return}
@@ -134,7 +137,7 @@ setInterval(()=>{const nx=events.find(e=>e.t>Date.now()),c=$('cd');if(!nx||!c)re
 
 
 // ---- Actualizaciones: compara tu versión con la última publicada en GitHub Releases ----
-const UPDATE_REPO='Gords22/goldnews'; // <-- cambia por tu usuario/repositorio de GitHub (público)
+const UPDATE_REPO='USUARIO/REPO'; // <-- cambia por tu usuario/repositorio de GitHub (público)
 let curBuild=0,curName='';
 async function initVersion(){try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(A&&Capacitor.isNativePlatform()){const i=await A.getInfo();curBuild=parseInt(i.build)||0;curName=i.version||''}}catch(e){}
  $('ver').textContent=curName?'Versión instalada: '+curName:'Versión web (sin app instalada)';checkUpdate()}
@@ -146,8 +149,48 @@ async function checkUpdate(manual){const o=$('um');if(manual)o.innerHTML='<div c
   if(n>curBuild&&a){$('upd').innerHTML=`<div class="upd"><div><b>Nueva versión ${r.tag_name.replace(/^v/,'')}</b><span>Descarga e instala para actualizar</span></div><a href="${a.browser_download_url}" target="_blank" rel="noopener">Actualizar</a></div>`;if(manual)o.innerHTML='<div class="okm">Hay una versión nueva disponible</div>'}
   else{$('upd').innerHTML='';if(manual)o.innerHTML='<div class="okm">Ya tienes la última versión</div>'}}
  catch(e){if(manual)showErr(o,{t:'Sin conexión',m:'No se pudo consultar las actualizaciones. Revisa tu internet.'})}}
+// ---- Mercado en vivo: velas de PAXG/USDT (oro tokenizado, gratis, sin clave) + análisis de tendencia ----
+const TFS=['1m','5m','15m','1h'],MK={},HOSTS=['https://data-api.binance.vision','https://api.binance.com'];
+let selTF='5m',wsOk=false,ws=null,lastDraw=0;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const ema=(a,p)=>{const k=2/(p+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o};
+const rsi=(c,p=14)=>{let g=0,l=0;for(let i=1;i<=p;i++){const d=c[i]-c[i-1];d>0?g+=d:l-=d}g/=p;l/=p;for(let i=p+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(p-1)+(d>0?d:0))/p;l=(l*(p-1)+(d<0?-d:0))/p}return l===0?100:100-100/(1+g/l)};
+const atr=(C,p=14)=>{let s=0;for(let i=C.length-p;i<C.length;i++){const x=C[i],pc=C[i-1].c;s+=Math.max(x.h-x.l,Math.abs(x.h-pc),Math.abs(x.l-pc))}return s/p};
+function analyze(C){if(!C||C.length<55)return null;const c=C.map(x=>x.c),e9=ema(c,9),e21=ema(c,21),e50=ema(c,50),l=c.length-1,p=c[l],a=atr(C)||1e-9,r=rsi(c);
+ const slope=(e21[l]-e21[l-5])/a,mom=(c[l]-c[l-3])/a;
+ let sc=(e9[l]>e21[l]?25:-25)+(p>e50[l]?20:-20)+(e21[l]>e50[l]?15:-15)+clamp(slope*30,-20,20)+clamp(mom*10,-10,10)+(r>55?10:r<45?-10:0);
+ sc=Math.round(clamp(sc,-100,100));
+ const flat=Math.abs(e9[l]-e21[l])<.2*a&&Math.abs(slope)<.3;
+ const st=flat?'lat':sc>=25?'up':sc<=-25?'dn':'lat';
+ return{st,sc,rsi:r,atr:a,e9,e21,e50,p}}
+const TC={up:['ALCISTA','var(--up)'],dn:['BAJISTA','var(--dn)'],lat:['LATERAL','#fff']};
+function trendSummary(){const o={};for(const tf of TFS){const a=analyze(MK[tf]);if(a)o[tf]={tendencia:a.st==='up'?'alcista':a.st==='dn'?'bajista':'lateral',puntaje:a.sc,rsi:Math.round(a.rsi)}}return o}
+async function loadKlines(tf){for(const h of HOSTS){try{const d=await http(`${h}/api/v3/klines?symbol=PAXGUSDT&interval=${tf}&limit=200`);if(Array.isArray(d)&&d.length){MK[tf]=d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));return true}}catch(e){}}return false}
+function connectWS(){try{const st=TFS.map(t=>'paxgusdt@kline_'+t).join('/');ws=new WebSocket('wss://stream.binance.com:9443/stream?streams='+st);
+ ws.onopen=()=>{wsOk=true};
+ ws.onmessage=m=>{try{const k=JSON.parse(m.data).data.k,C=MK[k.i];if(!C)return;const x={t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c};if(C[C.length-1].t===x.t)C[C.length-1]=x;else{C.push(x);if(C.length>300)C.shift()}
+  if(Date.now()-lastDraw>1000){lastDraw=Date.now();if($('t-mkt').classList.contains('on'))renderMkt();if($('t-sig').classList.contains('on'))renderSig()}}catch(e){}};
+ ws.onclose=ws.onerror=()=>{wsOk=false;setTimeout(connectWS,4000)}}catch(e){setTimeout(connectWS,8000)}}
+async function initMkt(){let ok=0;for(const tf of TFS)if(await loadKlines(tf))ok++;renderMkt();renderSig();if(ok)connectWS();else $('mkt').innerHTML='<div class="glass"><div class="err"><b>Sin datos de mercado</b>No se pudo cargar el gráfico. Revisa tu internet e inténtalo de nuevo.</div><button onclick="initMkt()">Reintentar</button></div>'}
+function drawChart(){const cv=$('cv');if(!cv)return;const C=(MK[selTF]||[]).slice(-70),A=analyze(MK[selTF]);if(C.length<10)return;
+ const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+ const hi=Math.max(...C.map(x=>x.h)),lo=Math.min(...C.map(x=>x.l)),pad=(hi-lo)*.08||1,Y=v=>H-(v-lo+pad)/(hi-lo+2*pad)*H,cw=W/C.length;
+ g.strokeStyle='rgba(255,255,255,.06)';for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,H*i/4);g.lineTo(W,H*i/4);g.stroke()}
+ C.forEach((x,i)=>{const up=x.c>=x.o,cl=up?'#2ee59d':'#ff5d73',cx=i*cw+cw/2;g.strokeStyle=g.fillStyle=cl;g.beginPath();g.moveTo(cx,Y(x.h));g.lineTo(cx,Y(x.l));g.stroke();const y1=Y(Math.max(x.o,x.c)),y2=Y(Math.min(x.o,x.c));g.fillRect(cx-cw*.32,y1,cw*.64,Math.max(1.5,y2-y1))});
+ if(A){const n=C.length,off=A.e9.length-n;for(const[arr,col]of[[A.e9,'#5cc8ff'],[A.e21,'#f5c451']]){g.strokeStyle=col;g.lineWidth=1.6;g.beginPath();for(let i=0;i<n;i++){const y=Y(arr[off+i]),x=i*cw+cw/2;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}g.lineWidth=1}
+ const last=C[C.length-1].c;g.fillStyle='rgba(255,255,255,.85)';g.font='11px system-ui';g.fillText(last.toFixed(2),W-52,Math.max(12,Math.min(H-4,Y(last)-4)))}
+function renderMkt(){const el=$('mkt');if(!el||!MK[selTF])return;
+ el.innerHTML=`<div class="glass"><div class="row"><b>Gráfico XAU (PAXG/USDT)</b><span class="mu"><span class="live" style="width:7px;height:7px;margin-right:5px;background:${wsOk?'var(--up)':'var(--dn)'}"></span>${wsOk?'En vivo':'Reconectando'}</span></div>
+ <div class="tfs">${TFS.map(t=>`<button class="tf ${t===selTF?'on':''}" onclick="selTF='${t}';renderMkt()">${t}</button>`).join('')}</div>
+ <canvas id="cv" style="width:100%;height:230px;margin-top:10px;display:block"></canvas>
+ <div class="mu" style="margin-top:6px"><span style="color:#5cc8ff">EMA 9</span> · <span style="color:#f5c451">EMA 21</span></div></div>
+ <div class="glass"><b>Tendencia por temporalidad</b>${TFS.map(tf=>{const a=analyze(MK[tf]);if(!a)return`<div class="row" style="margin-top:12px"><span>${tf}</span><span class="mu">calculando...</span></div>`;const[t,c]=TC[a.st];return`<div class="row" style="margin-top:12px"><span style="font-weight:700">${tf}</span><span class="mu">RSI ${Math.round(a.rsi)} · puntaje ${a.sc>0?'+':''}${a.sc}</span><b style="color:${c};font-size:17px">${t}</b></div>`}).join('')}
+ <div class="mu" style="margin-top:12px">Combina cruce de EMA 9/21/50, pendiente, momentum y RSI. Se recalcula con cada vela en vivo. Fuente: Binance (PAXG/USDT, oro tokenizado). Sigue de cerca al XAU/USD, pero opera 24/7 y puede diferir unos dólares.</div></div>`;drawChart()}
+const trendTag=tf=>{const a=analyze(MK[tf]);if(!a)return'<span class="mu">calculando...</span>';const[t,c]=TC[a.st];return`<b style="color:${c}">${t}</b>`};
+function trendCard(g){const a=analyze(MK['15m']);let al='';if(a&&g.n&&g.dir){const same=(g.dir>0&&a.st==='up')||(g.dir<0&&a.st==='dn');al=same?'Noticias y tendencia de 15m coinciden: señal más fuerte.':a.st==='lat'?'Tendencia de 15m lateral: espera confirmación.':'Noticias y tendencia de 15m se contradicen: precaución.'}
+ return`<div class="glass"><b>Tendencia en vivo</b>${['5m','15m','1h'].map(t=>`<div class="row" style="margin-top:10px"><span style="font-weight:700">${t}</span>${trendTag(t)}</div>`).join('')}${al?`<div class="mu" style="margin-top:12px">${al}</div>`:''}</div>`}
 function renderAll(){renderCal();renderBias();renderSig()}
-document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('nav a,.tab').forEach(x=>x.classList.remove('on'));a.classList.add('on');$('t-'+a.dataset.t).classList.add('on')});
-$('prov').value=LS('pv','claude');initVersion();setInterval(checkUpdate,216e5);
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('nav a,.tab').forEach(x=>x.classList.remove('on'));a.classList.add('on');$('t-'+a.dataset.t).classList.add('on');if(a.dataset.t==='mkt')renderMkt()});
+$('prov').value=LS('pv','claude');initVersion();initMkt();setInterval(checkUpdate,216e5);
 (async()=>{await loadEvents();renderAll();loadPrice();setInterval(loadPrice,2e4);setInterval(async()=>{await loadEvents();renderAll()},9e5);scheduleAlerts()})();
 </script></body></html>
