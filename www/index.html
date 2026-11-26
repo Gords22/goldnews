@@ -137,7 +137,7 @@ setInterval(()=>{const nx=events.find(e=>e.t>Date.now()),c=$('cd');if(!nx||!c)re
 
 
 // ---- Actualizaciones: compara tu versión con la última publicada en GitHub Releases ----
-const UPDATE_REPO='USUARIO/REPO'; // <-- cambia por tu usuario/repositorio de GitHub (público)
+const UPDATE_REPO='Gords22/goldnews'; // <-- cambia por tu usuario/repositorio de GitHub (público)
 let curBuild=0,curName='';
 async function initVersion(){try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(A&&Capacitor.isNativePlatform()){const i=await A.getInfo();curBuild=parseInt(i.build)||0;curName=i.version||''}}catch(e){}
  $('ver').textContent=curName?'Versión instalada: '+curName:'Versión web (sin app instalada)';checkUpdate()}
