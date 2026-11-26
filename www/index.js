@@ -1,6 +1,6 @@
 // ===== CONFIGURACIÓN =====
-const APP_VERSION='1.1.0'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
-const UPDATE_REPO='USUARIO/REPO'; // <-- tu usuario/repositorio de GitHub (público)
+const APP_VERSION='1.1.1'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
+const UPDATE_REPO='Gords22/goldnews'; // <-- tu usuario/repositorio de GitHub (público)
 // =========================
 const $=id=>document.getElementById(id),LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},SV=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const KEYEV=/non-farm|cpi|fomc|federal funds|ppi|gdp|ism|pmi|retail sales|unemployment|jobless|pce|powell|fed chair|rate statement/i,INVERSE=/unemployment|jobless/i;
