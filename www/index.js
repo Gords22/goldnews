@@ -1,6 +1,7 @@
-const APP_VERSION='1.1.3'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
+// ===== CONFIGURACIÓN =====
+const APP_VERSION='1.2.0'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
 const UPDATE_REPO='Gords22/goldnews'; // se reemplaza solo al compilar con el repositorio de GitHub; no lo edites
-
+// =========================
 const $=id=>document.getElementById(id),LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},SV=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const KEYEV=/non-farm|cpi|fomc|federal funds|ppi|gdp|ism|pmi|retail sales|unemployment|jobless|pce|powell|fed chair|rate statement/i,INVERSE=/unemployment|jobless/i;
 let events=[],price=null,evOk=true;
@@ -200,5 +201,8 @@ $('prov').value=LS('pv','claude');
 let tk=0;
 async function cycle(){tk++;await Promise.allSettled([loadPrice(),loadTrends(),tk%10===1?loadDaily():0]);if(tk%5===1){await loadEvents();scheduleAlerts()}await checkActuals();renderAll()}
 events=LS('ev',[]).filter(e=>e.country==='USD'&&e.impact==='High'&&KEYEV.test(e.title)).map(e=>({...e,t:new Date(e.date).getTime()})).sort((a,b)=>a.t-b.t);
+// ---- Pantalla completa: la app Android nos pasa el alto de las barras del sistema ----
+function applyInsets(){const r=document.documentElement.style;if(typeof window.__sat==='number')r.setProperty('--sat',window.__sat+'px');if(typeof window.__sab==='number')r.setProperty('--sab',window.__sab+'px')}
+window.applyInsets=applyInsets;applyInsets();[300,1000,2500].forEach(t=>setTimeout(applyInsets,t));addEventListener('resize',applyInsets);
 renderAll();initVersion();cycle();setInterval(cycle,6e4);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tk=0;cycle()}});

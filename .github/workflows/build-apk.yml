@@ -45,16 +45,87 @@ jobs:
         if: steps.v.outputs.skip == 'false'
         run: |
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />#' android/app/src/main/AndroidManifest.xml
-      - name: Color de barras (estado y navegación)
+      - name: Barras transparentes sobre el contenido (pantalla completa)
         if: steps.v.outputs.skip == 'false'
         run: |
-          sed -i 's|</style>|    <item name="android:statusBarColor">#060A12</item>\n        <item name="android:navigationBarColor">#060A12</item>\n        <item name="android:windowLightStatusBar">false</item>\n        <item name="android:windowLightNavigationBar">false</item>\n    </style>|' android/app/src/main/res/values/styles.xml
-          cat android/app/src/main/res/values/styles.xml
+          sed -i 's|</style>|    <item name="android:statusBarColor">@android:color/transparent</item>\n        <item name="android:navigationBarColor">@android:color/transparent</item>\n        <item name="android:enforceNavigationBarContrast">false</item>\n        <item name="android:enforceStatusBarContrast">false</item>\n        <item name="android:windowLightStatusBar">false</item>\n        <item name="android:windowLightNavigationBar">false</item>\n    </style>|' android/app/src/main/res/values/styles.xml
+          cat > android/app/src/main/java/com/gords/goldnews/MainActivity.java <<'EOF'
+          package com.gords.goldnews;
+
+          import android.graphics.Color;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.View;
+          import android.view.Window;
+          import androidx.core.graphics.Insets;
+          import androidx.core.view.ViewCompat;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import com.getcapacitor.BridgeActivity;
+          import java.util.Locale;
+
+          public class MainActivity extends BridgeActivity {
+            private float top = 0f, bottom = 0f;
+
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              getBridge().getWebView().setVerticalScrollBarEnabled(false);
+              getBridge().getWebView().setHorizontalScrollBarEnabled(false);
+              final Window w = getWindow();
+              WindowCompat.setDecorFitsSystemWindows(w, false);
+              w.setStatusBarColor(Color.TRANSPARENT);
+              w.setNavigationBarColor(Color.TRANSPARENT);
+              if (Build.VERSION.SDK_INT >= 29) {
+                w.setNavigationBarContrastEnforced(false);
+                w.setStatusBarContrastEnforced(false);
+              }
+              final View decor = w.getDecorView();
+              WindowCompat.getInsetsController(w, decor).setAppearanceLightStatusBars(false);
+              WindowCompat.getInsetsController(w, decor).setAppearanceLightNavigationBars(false);
+              final View content = findViewById(android.R.id.content);
+              final float d = getResources().getDisplayMetrics().density;
+              ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
+                Insets sb = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+                content.setPadding(0, 0, 0, ime.bottom);
+                top = sb.top / d;
+                bottom = ime.bottom > 0 ? 0f : sb.bottom / d;
+                inject();
+                return insets;
+              });
+              Handler h = new Handler(Looper.getMainLooper());
+              for (int ms : new int[]{500, 1500, 3500}) {
+                h.postDelayed(this::inject, ms);
+              }
+            }
+
+            @Override
+            public void onResume() {
+              super.onResume();
+              inject();
+            }
+
+            private void inject() {
+              if (getBridge() == null || getBridge().getWebView() == null) return;
+              final String js = String.format(Locale.US, "window.__sat=%.1f;window.__sab=%.1f;window.applyInsets&&window.applyInsets();", top, bottom);
+              getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+            }
+          }
+          EOF
+          cat android/app/src/main/java/com/gords/goldnews/MainActivity.java
       - name: Aplicar versión
         if: steps.v.outputs.skip == 'false'
         run: |
           sed -i "s/versionCode 1/versionCode ${{ steps.v.outputs.code }}/; s/versionName \"1.0\"/versionName \"${{ steps.v.outputs.v }}\"/" android/app/build.gradle
           grep -n "version" android/app/build.gradle
+      - name: Fijar repositorio de actualizaciones
+        if: steps.v.outputs.skip == 'false'
+        run: |
+          sed -i "s#const UPDATE_REPO='[^']*'#const UPDATE_REPO='${{ vars.UPDATE_REPO || github.repository }}'#" www/index.js
+          grep -n "UPDATE_REPO=" www/index.js
       - if: steps.v.outputs.skip == 'false'
         run: npx cap sync android
       - name: Compilar release sin firmar
