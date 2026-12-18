@@ -1,7 +1,6 @@
-// ===== CONFIGURACIÓN =====
-const APP_VERSION='1.1.2'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
-const UPDATE_REPO='Gords22/goldnews'; // <-- tu usuario/repositorio de GitHub (público)
-// =========================
+const APP_VERSION='1.1.3'; // <-- cambia SOLO este número (formato 1.2.3) para publicar una versión nueva
+const UPDATE_REPO='Gords22/goldnews'; // se reemplaza solo al compilar con el repositorio de GitHub; no lo edites
+
 const $=id=>document.getElementById(id),LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},SV=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const KEYEV=/non-farm|cpi|fomc|federal funds|ppi|gdp|ism|pmi|retail sales|unemployment|jobless|pce|powell|fed chair|rate statement/i,INVERSE=/unemployment|jobless/i;
 let events=[],price=null,evOk=true;
@@ -42,8 +41,23 @@ async function checkActuals(){const A=LS('auto',{}),now=Date.now();
 
 // ---- Precio ----
 async function loadPrice(){try{const d=await http('https://api.gold-api.com/price/XAU');if(d&&d.price){price=d.price;SV('lp',price)}else throw 0}catch(e){price=LS('lp',null)}
- if(price){$('px').textContent=price.toFixed(2);if(LS('openDay','')!==new Date().toDateString()){SV('open',price);SV('openDay',new Date().toDateString())}
- const dd=price-LS('open',price);$('chg').innerHTML=`<span class="${dd>=0?'up':'dn'}">${dd>=0?'▲':'▼'} ${Math.abs(dd).toFixed(2)} hoy</span>`}}
+ if(price){$('px').textContent=price.toFixed(2);heroChg()}}
+// ---- Dirección diaria: precio actual vs. mínimo del día anterior (dato fijo, no cambia al abrir la app) ----
+async function loadDaily(){let C=[];
+ try{const d=await http('https://query1.finance.yahoo.com/v8/finance/chart/XAUUSD=X?interval=1d&range=10d',{headers:{'User-Agent':'Mozilla/5.0'}}),r=d.chart.result[0],q=r.indicators.quote[0];
+  r.timestamp.forEach((t,i)=>{if(q.low[i]!=null&&q.high[i]!=null)C.push({t:t*1e3,l:q.low[i],h:q.high[i]})})}catch(e){C=[]}
+ if(C.length<2){for(const h of BH){try{const d=await http(`${h}/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=10`);if(Array.isArray(d)&&d.length>1){C=d.map(k=>({t:k[0],h:+k[2],l:+k[3]}));break}}catch(e){}}}
+ if(C.length>=2){const last=C[C.length-1],today=new Date().toISOString().slice(0,10),p=new Date(last.t).toISOString().slice(0,10)===today?C[C.length-2]:last;
+  SV('dly',{low:p.l,high:p.h,date:new Date(p.t).toISOString().slice(0,10)})}
+ heroChg();renderSig()}
+function dailyDir(){const d=LS('dly',null);if(!d||!price)return null;const diff=price-d.low;return{diff,low:d.low,high:d.high,date:d.date,dir:diff>=0?1:-1}}
+function heroChg(){const D=dailyDir();$('chg').innerHTML=D?`<span class="${D.dir>0?'up':'dn'}">${D.dir>0?'▲ +':'▼ -'}${Math.abs(D.diff).toFixed(2)}</span> <span class="mu">vs mínimo de ayer</span>`:''}
+function dailyCard(){const D=dailyDir();if(!D)return'<div class="glass"><b>Dirección XAUUSD hoy</b><div class="big" style="margin-top:10px"><span class="mu">Cargando datos de ayer...</span></div></div>';
+ return`<div class="glass"><b>Dirección XAUUSD hoy</b><div class="big" style="margin-top:10px">${lbl(D.dir)}</div>
+ <div class="mu" style="text-align:center">${D.dir>0?'Subió':'Bajó'} ${Math.abs(D.diff).toFixed(2)} ${D.dir>0?'sobre el':'por debajo del'} mínimo de ayer</div>
+ <div class="row" style="margin-top:14px"><span class="mu">Mínimo de ayer</span><b>${D.low.toFixed(2)}</b></div>
+ <div class="row" style="margin-top:8px"><span class="mu">Ahora</span><b>${price.toFixed(2)}</b></div>
+ <div class="row" style="margin-top:8px"><span class="mu">Máximo de ayer</span><b>${D.high.toFixed(2)}</b></div></div>`}
 
 // ---- Tendencia (velas XAU/USD de Yahoo Finance; respaldo PAXG/USDT de Binance) ----
 const TFS=['1m','5m','15m','1h'],MK={},MS={},YF={'1m':['1m','1d'],'5m':['5m','5d'],'15m':['15m','5d'],'1h':['60m','1mo']},BH=['https://data-api.binance.vision','https://api.binance.com'];
@@ -64,7 +78,7 @@ async function loadTrends(){let ok=0;for(const tf of TFS){let C=[],src='Yahoo Fi
   if(C.length<55){C=await binance(tf);src='Binance PAXG/USDT (respaldo)'}
   if(C.length>=55){MK[tf]=C;MS[tf]=src;ok++}}
  SV('trT',ok?Date.now():LS('trT',0));window.trFail=!ok;renderTrend();renderSig()}
-function renderTrend(){const el=$('mkt');if(!el)return;
+function renderTrendCore(){const el=$('mkt');if(!el)return;
  if(window.trFail&&!MK['5m']){el.innerHTML='<div class="glass"><div class="err"><b>Sin datos de mercado</b>No se pudo cargar la tendencia. Revisa tu internet e inténtalo de nuevo.</div><button onclick="loadTrends()">Reintentar</button></div>';return}
  if(!MK['5m']){el.innerHTML='<div class="glass mu">Calculando tendencia...</div>';return}
  const last=MK['5m'][MK['5m'].length-1].t,closed=Date.now()-last>45*6e4;
@@ -74,6 +88,28 @@ function renderTrend(){const el=$('mkt');if(!el)return;
 const trendTag=tf=>{const a=analyze(MK[tf]);if(!a)return'<span class="mu">calculando...</span>';const[t,c]=TC[a.st];return`<b style="color:${c}">${t}</b>`};
 function trendCard(g){const a=analyze(MK['15m']);let al='';if(a&&g.n&&g.dir){const same=(g.dir>0&&a.st==='up')||(g.dir<0&&a.st==='dn');al=same?'Noticias y tendencia de 15m coinciden: señal más fuerte.':a.st==='lat'?'Tendencia de 15m lateral: espera confirmación.':'Noticias y tendencia de 15m se contradicen: precaución.'}
  return`<div class="glass"><b>Tendencia en vivo</b>${['5m','15m','1h'].map(t=>`<div class="row" style="margin-top:10px"><span style="font-weight:700">${t}</span>${trendTag(t)}</div>`).join('')}${al?`<div class="mu" style="margin-top:12px">${al}</div>`:''}</div>`}
+
+// ---- Sesiones de mercado (horarios locales de cada plaza, con horario de verano automático) ----
+// Referencia: BabyPips (Sídney 7-16, Tokio 9-18, Londres 8-17, Nueva York 8-17, hora local). Las zonas horarias las actualiza el propio sistema del teléfono.
+const SES=[['Sídney','Australia/Sydney',7,16,'baja volatilidad'],['Tokio','Asia/Tokyo',9,18,'volatilidad moderada'],['Londres','Europe/London',8,17,'alta volatilidad'],['Nueva York','America/New_York',8,17,'alta volatilidad']];
+const _fm={},WKD=['Mon','Tue','Wed','Thu','Fri'];
+const fmtz=tz=>_fm[tz]||(_fm[tz]=new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}));
+function ltime(tz,d){const o={};fmtz(tz).formatToParts(d).forEach(p=>o[p.type]=p.value);return{wd:o.weekday,h:+o.hour,m:+o.minute}}
+function fxOpen(d){const t=ltime('America/New_York',d);if(t.wd==='Sat')return false;if(t.wd==='Fri'&&t.h>=17)return false;if(t.wd==='Sun'&&t.h<18)return false;return true}
+// Oro (XAU/USD): abre domingo 6 pm ET, cierra viernes 5 pm ET; pausa diaria de lunes a jueves de 5 pm a 6 pm ET.
+function goldStatus(d){d=d||new Date();if(!fxOpen(d))return'closed';return ltime('America/New_York',d).h===17?'pause':'live'}
+function marketState(){let s=goldStatus();if(s==='live'&&MS['5m']&&/^Yahoo/.test(MS['5m'])&&MK['5m']&&Date.now()-MK['5m'][MK['5m'].length-1].t>45*6e4)s='closed';return s} // sin velas recientes = feriado o cierre
+function updateStatus(){const s=marketState(),d=$('hdot'),t=$('hst');if(!d||!t)return;
+ const C={live:['XAU/USD · EN VIVO','var(--up)',''],pause:['XAU/USD · EN PAUSA','#ff9f1c','none'],closed:['XAU/USD · MERCADO CERRADO','var(--dn)','none']}[s];
+ t.textContent=C[0];d.style.background=C[1];d.style.animation=C[2]}
+function sesOn(i,d){const s=SES[i],t=ltime(s[1],d),x=t.h+t.m/60;return fxOpen(d)&&WKD.includes(t.wd)&&x>=s[2]&&x<s[3]}
+function sesNext(i,d,want){let t=d.getTime();for(let k=0;k<400;k++){t+=9e5;if(sesOn(i,new Date(t))===want){let u=t-9e5;while(sesOn(i,new Date(u))!==want)u+=6e4;return u}}return null}
+const durTxt=ms=>{const m=Math.max(0,Math.round(ms/6e4)),h=Math.floor(m/60);return h>=24?Math.floor(h/24)+'d '+h%24+'h':h?h+'h '+m%60+'m':m+'m'};
+function sessionCard(){const d=new Date(),st=marketState(),on=SES.map((_,i)=>sesOn(i,d)),act=SES.filter((_,i)=>on[i]),live=st==='live';
+ const ov=on[2]&&on[3],head=st==='closed'?'Mercado cerrado':st==='pause'?'En pausa':!act.length?'Entre sesiones':ov?'Londres + Nueva York':act.length>1?act.map(s=>s[0]).join(' + '):'Sesión de '+act[0][0];
+ const hint=st==='closed'?'El oro abre el domingo a las 6 pm (hora de Nueva York).':st==='pause'?'Pausa diaria: el mercado reabre a las 6 pm (hora de Nueva York).':ov?'Solapamiento: el momento de mayor volumen y volatilidad.':act.length?act[act.length-1][4]:'';
+ const rows=SES.map((s,i)=>{const n=sesNext(i,d,!on[i]);return`<div class="row" style="margin-top:12px"><span><span class="live" style="width:8px;height:8px;margin-right:8px;background:${on[i]&&live?'var(--up)':'#44546a'};animation:none"></span><b>${s[0]}</b></span><span class="mu">${on[i]?'Activa · cierra en ':'Abre en '}${n?durTxt(n-d.getTime()):'--'}</span></div>`}).join('');
+ return`<div class="glass"><span class="mu">SESIÓN ACTIVA</span><div class="big" style="text-align:left;margin:6px 0 2px;color:${live&&act.length?'var(--gold)':st==='pause'?'#ff9f1c':'var(--mu)'}">${head}</div><div class="mu">${hint}</div>${rows}<div class="mu" style="margin-top:12px">Horarios locales de cada plaza con horario de verano automático.</div></div>`}
 
 // ---- Pantallas ----
 function renderCal(){const sod=new Date();sod.setHours(0,0,0,0);const list=events.filter(e=>e.t>=sod.getTime()).slice(0,25),nx=events.find(e=>e.t>Date.now()),now=Date.now();
@@ -123,8 +159,7 @@ async function runAI(){const out=$('aiout');out.className='mu';out.textContent='
  try{const t=await callAI(sys,usr,600);SV('aiout',t);out.className='mu';out.style.whiteSpace='pre-wrap';out.textContent=t}catch(e){showErr(out,e)}}
 
 function renderSig(){const g=agg(),sw=Math.abs(g.s)>=2&&price;
- $('sig').innerHTML=trendCard(g)+`<div class="glass"><b>Dirección XAUUSD hoy</b><div class="big" style="margin-top:10px">${g.n?lbl(g.dir):'<span class="mu">Esperando datos</span>'}</div><div class="mu" style="text-align:center">Se calcula con las noticias que ya tienen dato real.</div></div>
- <div class="glass"><b>Signal Swing</b><div class="mu">No es diaria: solo con sesgo fuerte. 1 pip = 0.10 USD.</div>
+ $('sig').innerHTML=dailyCard()+trendCard(g)+` <div class="glass"><b>Signal Swing</b><div class="mu">No es diaria: solo con sesgo fuerte. 1 pip = 0.10 USD.</div>
  ${sw?(()=>{const d=g.dir;return`<div style="margin-top:12px;font-size:17px;line-height:1.7"><b class="${d>0?'up':'dn'}" style="font-size:24px">${d>0?'BUY':'SELL'}</b> @ ${price.toFixed(2)}<br>SL ${(price-d*20).toFixed(2)} (200 pips)<br>TP ${(price+d*40).toFixed(2)} (400 pips) · R:R 1:2</div>`})():'<div style="margin-top:12px">Sin señal por ahora.</div>'}</div>`}
 async function saveKey(){const v=$('key').value.trim(),o=$('ks');if(!v){showErr(o,{t:'Campo vacío',m:'Pega tu clave API antes de guardar.'});return}
  SV('ck',v);SV('pv',$('prov').value);$('key').value='';o.innerHTML='<div class="mu">Verificando clave...</div>';
@@ -155,13 +190,15 @@ async function checkUpdate(manual){const o=$('um');if(manual)o.innerHTML='<div c
   else{$('upd').innerHTML='';if(manual)o.innerHTML='<div class="okm">Ya tienes la última versión</div>'}}
  catch(e){if(manual)showErr(o,{t:'Sin conexión',m:'No se pudo consultar las actualizaciones. Revisa tu internet.'})}}
 
-function renderAll(){renderCal();renderBias();renderSig();renderTrend()}
+function renderTrend(){renderTrendCore();const el=$('mkt');if(el)el.insertAdjacentHTML('afterbegin',sessionCard())}
+function renderAll(){renderCal();renderBias();renderSig();renderTrend();updateStatus()}
+setInterval(updateStatus,3e4);
 setInterval(()=>{const nx=events.find(e=>e.t>Date.now()),c=$('cd');if(!nx||!c)return;const s=Math.floor((nx.t-Date.now())/1e3),d=Math.floor(s/86400);c.textContent=(d?d+'d ':'')+String(Math.floor(s%86400/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
 document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('nav a,.tab').forEach(x=>x.classList.remove('on'));a.classList.add('on');$('t-'+a.dataset.t).classList.add('on')});
 $('prov').value=LS('pv','claude');
 // ---- Ciclo: todo se refresca cada minuto ----
 let tk=0;
-async function cycle(){tk++;await Promise.allSettled([loadPrice(),loadTrends()]);if(tk%5===1){await loadEvents();scheduleAlerts()}await checkActuals();renderAll()}
+async function cycle(){tk++;await Promise.allSettled([loadPrice(),loadTrends(),tk%10===1?loadDaily():0]);if(tk%5===1){await loadEvents();scheduleAlerts()}await checkActuals();renderAll()}
 events=LS('ev',[]).filter(e=>e.country==='USD'&&e.impact==='High'&&KEYEV.test(e.title)).map(e=>({...e,t:new Date(e.date).getTime()})).sort((a,b)=>a.t-b.t);
 renderAll();initVersion();cycle();setInterval(cycle,6e4);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tk=0;cycle()}});
